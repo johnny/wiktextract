@@ -101,6 +101,7 @@ LINKAGE_TITLES: dict[str, str] = {
     "Geflügelte Worte": "proverbs",
     "Meronyme": "meronyms",
     "Wortfamilie": "related",
+    "Charakteristische Wortkombinationen": "expressions",
 }
 
 FORM_TITLES = {

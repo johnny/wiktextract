@@ -165,3 +165,46 @@ class TestDELinkages(unittest.TestCase):
                 }
             ],
         )
+
+    def test_erbwoerter(self):
+        page_data = parse_page(
+            self.wxr,
+            "auch",
+            """== auch ({{Sprache|Althochdeutsch}}) ==
+=== {{Wortart|Adverb|Althochdeutsch}} ===
+====Bedeutungen====
+:[1] [[auch]]
+====Erbwörter====
+:''mittelhochdeutsch:'' [[ouch]]""",
+        )
+        self.assertEqual(
+            page_data[0]["descendants"],
+            [
+                {
+                    "lang": "mittelhochdeutsch",
+                    "lang_code": "gmh",
+                    "word": "ouch",
+                }
+            ],
+        )
+
+    def test_charakteristische_wortkombinationen(self):
+        page_data = parse_page(
+            self.wxr,
+            "auch",
+            """== auch ({{Sprache|Deutsch}}) ==
+=== {{Wortart|Adverb|Deutsch}} ===
+====Bedeutungen====
+:[1] [[ebenfalls]]
+====Charakteristische Wortkombinationen====
+:[1] [[auch]] [[wenn]], [[auch]] [[so]]""",
+        )
+        self.assertEqual(
+            page_data[0]["expressions"],
+            [
+                {"word": "auch", "sense_index": "1"},
+                {"word": "wenn", "sense_index": "1"},
+                {"word": "auch", "sense_index": "1"},
+                {"word": "so", "sense_index": "1"},
+            ],
+        )

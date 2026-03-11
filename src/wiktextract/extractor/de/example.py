@@ -1,12 +1,14 @@
 import re
 
 from wikitextprocessor import LevelNode, NodeKind, WikiNode
+from wikitextprocessor.parser import TemplateNode
 
 from ...page import clean_node
 from ...wxr_context import WiktextractContext
 from ..share import calculate_bold_offsets
 from .models import Example, Sense, WordEntry
 from .tags import translate_raw_tags
+from .translation import process_u_tabelle_template
 from .utils import extract_sense_index
 
 
@@ -80,17 +82,71 @@ def extract_examples(
                     )
                     last_example = None
 
+    # Templates that are not examples but may appear as direct children
+    # of the Beispiele level node on some pages.
+    SKIP_TEMPLATES = {"Lemmaverweis", "Ähnlichkeiten 1"}
+
     for non_list_node in level_node.invert_find_child(NodeKind.LIST):
-        wxr.wtp.debug(
-            f"Found unexpected non-list node in examples: {non_list_node}",
-            sortid="extractor/de/examples/extract_examples/33",
-        )
+        if not isinstance(non_list_node, TemplateNode):
+            wxr.wtp.debug(
+                f"Found unexpected non-list node in examples: {non_list_node}",
+                sortid="extractor/de/examples/extract_examples/33",
+            )
+            continue
+        if non_list_node.template_name == "Ü-Tabelle":
+            process_u_tabelle_template(wxr, word_entry, non_list_node)
+        elif non_list_node.template_name == "MZ":
+            process_mz_template(wxr, word_entry, non_list_node)
+        elif non_list_node.template_name not in SKIP_TEMPLATES:
+            wxr.wtp.debug(
+                f"Found unexpected non-list node in examples: {non_list_node}",
+                sortid="extractor/de/examples/extract_examples/33",
+            )
 
 
 def extract_reference(
     wxr: WiktextractContext, example_data: Example, ref_node: WikiNode
 ):
     example_data.ref = clean_node(wxr, None, ref_node.children)
+
+
+def process_mz_template(
+    wxr: WiktextractContext, word_entry: WordEntry, template_node: TemplateNode
+) -> None:
+    """Process {{MZ}} (Mehrzeiliges Zitat / multi-line quote) templates
+    that appear as direct children of the Beispiele level node."""
+    params = template_node.template_parameters
+    sense_idx = clean_node(wxr, None, params.get(1, "")).strip()
+    lines = []
+    ref = ""
+    for key in sorted(k for k in params if isinstance(k, int) and k >= 2):
+        value = params[key]
+        line_text = clean_node(wxr, None, value)
+        if line_text:
+            lines.append(line_text)
+        # Parse the parameter value to extract <ref> tags
+        parsed = wxr.wtp.parse(wxr.wtp.node_to_wikitext(value))
+        for ref_tag in parsed.find_html_recursively("ref"):
+            ref = clean_node(wxr, None, ref_tag.children)
+
+    example_text = " / ".join(lines)
+    if not example_text:
+        return
+
+    example_data = Example(text=example_text)
+    if ref:
+        example_data.ref = ref
+
+    if sense_idx:
+        found = False
+        for sense in word_entry.senses:
+            if match_sense_index(sense_idx, sense):
+                sense.examples.append(example_data)
+                found = True
+        if not found:
+            new_sense = Sense(sense_index=sense_idx, tags=["no-gloss"])
+            new_sense.examples.append(example_data)
+            word_entry.senses.append(new_sense)
 
 
 def match_sense_index(sense_idx: str, sense: Sense) -> bool:

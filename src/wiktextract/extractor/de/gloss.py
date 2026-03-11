@@ -114,6 +114,38 @@ def process_gloss_list_item(
                 ):
                     sense_idx = parent_sense.sense_index + sense_idx
                 sense_data.sense_index = sense_idx
+            elif (
+                len(gloss_text) > 0
+                and parent_sense is not None
+                and parent_sense.sense_index != ""
+            ):
+                # Sub-list continuation without a sense index (e.g. "::" lines).
+                # If the parent sense was already added with gloss text, append
+                # to it instead of creating a duplicate entry.
+                appended = False
+                for existing in reversed(word_entry.senses):
+                    if (
+                        existing.sense_index == parent_sense.sense_index
+                        and len(existing.glosses) > 0
+                    ):
+                        existing.glosses.append(gloss_text)
+                        appended = True
+                        break
+                if appended:
+                    for sub_list_node in list_item_node.find_child(
+                        NodeKind.LIST
+                    ):
+                        process_gloss_list_item(
+                            wxr,
+                            word_entry,
+                            sub_list_node,
+                            sense_data,
+                            section_title,
+                        )
+                    continue
+                # Parent had no gloss (only tags) — this line is the actual
+                # gloss, so fall through to create a new sense entry.
+                sense_data.sense_index = parent_sense.sense_index
             elif len(gloss_text) > 0:
                 wxr.wtp.debug(
                     "Failed to extract sense number from gloss node",

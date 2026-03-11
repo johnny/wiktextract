@@ -107,6 +107,12 @@ def parse_section(
                 page_data[-1] if len(page_data) > 0 else base_data,
                 level_node,
             )
+        elif section_name == "Erbwörter":
+            extract_descendant_section(
+                wxr,
+                page_data[-1] if len(page_data) > 0 else base_data,
+                level_node,
+            )
         elif section_name not in [
             "Referenzen",
             "Ähnliche Wörter",

@@ -5,6 +5,7 @@ from wikitextprocessor import Wtp
 from wiktextract.config import WiktionaryConfig
 from wiktextract.extractor.de.example import extract_examples
 from wiktextract.extractor.de.models import Sense, WordEntry
+from wiktextract.extractor.de.page import parse_page
 from wiktextract.wxr_context import WiktextractContext
 
 
@@ -234,3 +235,136 @@ class TestDEExample(unittest.TestCase):
                 },
             ],
         )
+
+    def test_u_tabelle_in_examples_section(self):
+        """Ü-Tabelle templates placed in the Beispiele section without a
+        separate Übersetzungen heading should be extracted as translations."""
+        wxr = WiktextractContext(
+            Wtp(lang_code="de"),
+            WiktionaryConfig(
+                dump_file_lang_code="de", capture_language_codes=None
+            ),
+        )
+        wxr.wtp.add_page("Vorlage:fr", 10, "[[Französisch]]")
+        wxr.wtp.add_page("Vorlage:en", 10, "[[Englisch]]")
+        data = parse_page(
+            wxr,
+            "sek.",
+            """== sek. ({{Sprache|Deutsch}}) ==
+=== {{Wortart|Abkürzung|Deutsch}} ===
+====Bedeutungen====
+:[1] [[sekundär]]
+:[2] [[Sekunde]]
+====Beispiele====
+:[1] {{Beispiele fehlen}}
+:[2] {{Beispiele fehlen}}
+{{Ü-Tabelle|1|G=|Ü-Liste=
+*{{fr}}: {{Ü|fr|secondaire}}
+}}
+{{Ü-Tabelle|2|G=|Ü-Liste=
+*{{en}}: {{Ü|en|sec}}
+*{{fr}}: {{Ü|fr|seconde}}
+}}""",
+        )
+        self.assertEqual(
+            data[0]["translations"],
+            [
+                {
+                    "lang": "Französisch",
+                    "lang_code": "fr",
+                    "word": "secondaire",
+                    "sense_index": "1",
+                },
+                {
+                    "lang": "Englisch",
+                    "lang_code": "en",
+                    "word": "sec",
+                    "sense_index": "2",
+                },
+                {
+                    "lang": "Französisch",
+                    "lang_code": "fr",
+                    "word": "seconde",
+                    "sense_index": "2",
+                },
+            ],
+        )
+        wxr.wtp.close_db_conn()
+
+    def test_mz_template_in_examples(self):
+        """{{MZ}} (multi-line quote) templates in the Beispiele section
+        should be extracted as examples with the correct sense index."""
+        wxr = WiktextractContext(
+            Wtp(lang_code="de"),
+            WiktionaryConfig(
+                dump_file_lang_code="de", capture_language_codes=None
+            ),
+        )
+        data = parse_page(
+            wxr,
+            "Osterglocke",
+            """== Osterglocke ({{Sprache|Deutsch}}) ==
+=== {{Wortart|Substantiv|Deutsch}}, {{f}} ===
+====Bedeutungen====
+:[1] eine Narzissenart
+:[2] zum Osterfest läutende Glocke
+====Beispiele====
+:[1] Die Osterglocke kommt wild vor.
+{{MZ|2|"Dort blieben sie verborgen|Bis an den dritten Morgen|Die Osterglocke scholl."<ref>Gottfried Keller</ref>}}""",
+        )
+        self.assertEqual(
+            data[0]["senses"],
+            [
+                {
+                    "glosses": ["eine Narzissenart"],
+                    "examples": [{"text": "Die Osterglocke kommt wild vor."}],
+                    "sense_index": "1",
+                },
+                {
+                    "glosses": ["zum Osterfest läutende Glocke"],
+                    "examples": [
+                        {
+                            "text": '"Dort blieben sie verborgen / Bis an den dritten Morgen / Die Osterglocke scholl."',
+                            "ref": "Gottfried Keller",
+                        }
+                    ],
+                    "sense_index": "2",
+                },
+            ],
+        )
+        wxr.wtp.close_db_conn()
+
+    def test_skip_lemmaverweis_in_examples(self):
+        """Lemmaverweis and Ähnlichkeiten 1 templates in the Beispiele section
+        should be silently skipped."""
+        wxr = WiktextractContext(
+            Wtp(lang_code="de"),
+            WiktionaryConfig(
+                dump_file_lang_code="de", capture_language_codes=None
+            ),
+        )
+        data = parse_page(
+            wxr,
+            "Kadmiumsulfit",
+            """== Kadmiumsulfit ({{Sprache|Deutsch}}) ==
+=== {{Wortart|Substantiv|Deutsch}}, {{n}} ===
+====Bedeutungen====
+:[1] die chemische Verbindung
+====Beispiele====
+:[1] Das Kadmiumsulfit wurde titriert.
+{{Lemmaverweis|Cadmiumsulfit}}
+{{Ähnlichkeiten 1|Homophone=[[Kadmiumsulfid]]}}""",
+        )
+        self.assertEqual(
+            data[0]["senses"],
+            [
+                {
+                    "glosses": ["die chemische Verbindung"],
+                    "examples": [
+                        {"text": "Das Kadmiumsulfit wurde titriert."}
+                    ],
+                    "sense_index": "1",
+                },
+            ],
+        )
+        wxr.wtp.close_db_conn()

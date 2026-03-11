@@ -22,6 +22,7 @@ from typing import TextIO
 from mediawiki_langcodes import code_to_name, name_to_code
 from wikitextprocessor import Wtp
 from wikitextprocessor.dumpparser import analyze_and_overwrite_pages
+from wikitextprocessor.parserfns import PARSER_FUNCTIONS
 
 from .categories import extract_categories
 from .config import WiktionaryConfig
@@ -41,6 +42,15 @@ from .wiktionary import (
 )
 from .wxr_context import WiktextractContext
 from .wxr_logging import logger
+
+
+def _isbn_fn(ctx, fn_name, args, expander):
+    """Handle #isbn parser function (MediaWiki ISBN extension).
+    Returns the ISBN string as-is since we don't need link formatting."""
+    return args[0] if args else ""
+
+
+PARSER_FUNCTIONS["#isbn"] = _isbn_fn
 
 
 def process_single_page(

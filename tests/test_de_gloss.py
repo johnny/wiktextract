@@ -544,3 +544,29 @@ Indikativ Präsens Aktiv des Verbs '''[[amar]]'''""",
                 }
             ],
         )
+
+    def test_gloss_continuation_without_sense_index(self):
+        """A :: continuation line under a gloss should be appended to the
+        parent sense's glosses, not create a duplicate sense entry."""
+        data = parse_page(
+            self.wxr,
+            "Archipel",
+            """== Archipel ({{Sprache|Deutsch}}) ==
+=== {{Wortart|Substantiv|Deutsch}}, {{m}} ===
+==== Bedeutungen ====
+:[1] {{K|Geografie}} Bereich eines [[Meer]]es, in dem sich viele [[Insel]]n befinden
+::(''früher'' wurde damit nur die [[Ägäis]] mit den griechischen Inseln gemeint)""",
+        )
+        self.assertEqual(
+            data[0]["senses"],
+            [
+                {
+                    "glosses": [
+                        "Bereich eines Meeres, in dem sich viele Inseln befinden",
+                        "(früher wurde damit nur die Ägäis mit den griechischen Inseln gemeint)",
+                    ],
+                    "tags": ["geography"],
+                    "sense_index": "1",
+                }
+            ],
+        )
